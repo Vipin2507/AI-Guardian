@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Acme.edu - AI Student Support Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" as="style">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Design Tokens (CSS Variables) - Modify these for global theme changes */
+        :root {
+            --bg: #0F1724;
+            --surface: #0b1220;
+            --card: #0f1724;
+            --muted: #98A0B3;
+            --text: #E6EEF6;
+            --primary: #0066FF;
+            --primary-600: #0052cc;
+            --accent-1: #7C3AED;
+            --accent-2: #06B6D4;
+            --success: #10B981;
+            --warning: #F59E0B;
+            --danger: #EF4444;
+            --glass: rgba(255, 255, 255, 0.04);
+            --glass-2: rgba(255, 255, 255, 0.06);
+            --radius-lg: 1rem;
+            --shadow-soft: 0 8px 24px rgba(2, 6, 23, 0.6);
+            --font-main: 'Poppins', sans-serif;
+            --transition-speed: 0.3s;
+        }
+        .theme-light {
+            --bg: #F0F4F8;
+            --surface: #E6EEF6;
+            --card: #FFFFFF;
+            --muted: #6B7280;
+            --text: #0b1220;
+            --text-on-dark: #FFFFFF;
+            --glass: rgba(0, 0, 0, 0.04);
+            --glass-2: rgba(0, 0, 0, 0.06);
+            --shadow-soft: 0 8px 24px rgba(100, 100, 100, 0.2);
+        }
+
+        /* --- Base & Utility Styles (Tailwind-like) --- */
+        body {
+            font-family: var(--font-main);
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+            min-height: 100vh;
+        }
+        * { box-sizing: border-box; }
+        a { color: var(--primary); text-decoration: none; }
+        
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .gap-4 { gap: 1rem; }
+        .grid { display: grid; }
+        .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .p-4 { padding: 1rem; }
+        .p-6 { padding: 1.5rem; }
+        .bg-card { background-color: var(--card); }
+        .bg-surface { background-color: var(--surface); }
+        .text-sm { font-size: 0.875rem; }
+        .font-semibold { font-weight: 600; }
+        .rounded-2xl { border-radius: var(--radius-lg); }
+        .shadow-soft { box-shadow: var(--shadow-soft); }
+        .text-muted { color: var(--muted); }
+        .w-full { width: 100%; }
+        
+        /* --- Layout --- */
+        #app-layout {
+            display: grid;
+            grid-template-columns: 80px 1fr; /* Collapsed sidebar width */
+            min-height: 100vh;
+            transition: opacity 0.5s ease; /* Add transition for fade-in */
+            opacity: 1; /* Default visible state */
+        }
+        #app-layout.sidebar-expanded {
+            grid-template-columns: 250px 1fr;
+        }
+        /* Style for expanded hover effect on desktop */
+        #sidebar:hover:not(.mobile-open) {
+            width: 250px;
+        }
+        #sidebar:hover:not(.mobile-open) .nav-label {
+            opacity: 1; display: block;
+        }
+        main {
+            padding: 2rem;
+        }
+
+        /* --- Loader FIX --- */
+        /* Only hide the main content (which wraps the header and layout) when data-loading is true */
+        body[data-loading='true'] #app-layout,
+        body[data-loading='true'] #modal-container,
+        body[data-loading='true'] #toast-container { 
+            opacity: 0; 
+            pointer-events: none; 
+            visibility: hidden;
+        }
+        
+        .loader {
+            position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999;
+            transition: opacity 0.5s ease;
+            pointer-events: auto; /* Ensure loader catches clicks */
+        }
+        /* Hide the loader itself when data-loading is false */
+        body[data-loading='false'] .loader { 
+            opacity: 0; 
+            pointer-events: none; 
+            visibility: hidden;
+        }
+
+        .loader-dot { width: 8px; height: 8px; border-radius: 50%; animation: bounce 1s infinite; margin: 0 4px; }
+        .loader-dot:nth-child(1) { background-color: var(--primary); animation-delay: 0s; }
+        .loader-dot:nth-child(2) { background-color: var(--accent-1); animation-delay: 0.2s; }
+        .loader-dot:nth-child(3) { background-color: var(--accent-2); animation-delay: 0.4s; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px); } }
+
+        /* --- Header --- */
+        header {
+            grid-column: 1 / -1; /* Spans across sidebar and main content */
+            display: flex; align-items: center; justify-content: space-between;
+            background-color: var(--surface); padding: 1rem 2rem;
+            position: sticky; top: 0; z-index: 50; box-shadow: var(--shadow-soft);
+        }
+        .icon-btn {
+            background: transparent; border: none; cursor: pointer; color: var(--text); padding: 0.5rem; border-radius: 4px;
+            transition: color 0.2s, background 0.2s;
+        }
+        .icon-btn:hover { color: var(--primary); background: var(--glass); }
+        .icon-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        .search-input {
+            width: 100%; background: var(--card); border: 1px solid var(--glass); padding: 0.6rem 1rem; border-radius: var(--radius-lg);
+            color: var(--text); transition: all 0.2s;
+        }
+        .avatar { width: 40px; height: 40px; border-radius: 50%; background-color: var(--primary); border: 2px solid var(--primary); }
+        #themeToggle .icon-sun, .theme-light #themeToggle .icon-moon { display: block; }
+        #themeToggle .icon-moon, .theme-light #themeToggle .icon-sun { display: none; }
+
+        /* --- Sidebar --- */
+        aside {
+            background: var(--surface); padding: 1.5rem 0.5rem; display: flex; flex-direction: column; gap: 1rem;
+            position: sticky; top: 0; height: 100vh;
+        }
+        .nav-item {
+            display: flex; align-items: center; gap: 1rem; padding: 0.75rem 1rem; border-radius: 8px;
+            color: var(--muted); transition: all 0.2s;
+        }
+        .nav-item:hover, .nav-item.active {
+            color: var(--text); background: var(--glass); transform: translateX(3px);
+            border-left: 3px solid var(--primary);
+        }
+        .nav-label { opacity: 0; transition: opacity 0.3s; white-space: nowrap; }
+
+        /* --- Dashboard Cards --- */
+        .glass-card {
+            background: var(--card); backdrop-filter: blur(10px); border: 1px solid var(--glass);
+            border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: 1.5rem;
+            transition: transform 0.2s, box-shadow 0.2s; position: relative;
+        }
+        .glass-card:hover { transform: translateY(-4px); box-shadow: 0 12px 30px rgba(2,6,23,0.8); }
+        .metric-card-number { font-size: 2.5rem; font-weight: 700; line-height: 1.2; }
+        .metric-card-title { text-transform: uppercase; font-size: 0.8rem; color: var(--muted); }
+
+        /* --- Heatmap --- */
+        .student-tile {
+            background: var(--card); border: 1px solid transparent; border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-soft); padding: 1rem; display: flex; align-items: center; gap: 1rem;
+            transition: all 0.2s; cursor: pointer; position: relative;
+        }
+        .student-tile:hover { transform: translateY(-2px); box-shadow: 0 8px 16px rgba(2,6,23,0.8); }
+        .risk-indicator { width: 6px; position: absolute; left: 0; top: 0; height: 100%; border-radius: var(--radius-lg) 0 0 var(--radius-lg); }
+        .student-tile[data-risk="green"] .risk-indicator { background-color: var(--success); }
+        .student-tile[data-risk="yellow"] .risk-indicator { background-color: var(--warning); }
+        .student-tile[data-risk="red"] .risk-indicator { background-color: var(--danger); }
+        .tile-avatar { width: 50px; height: 50px; border-radius: 50%; flex-shrink: 0; }
+        .mini-trend-placeholder { width: 60px; height: 20px; border-radius: 4px; background: var(--surface); }
+
+        /* --- Student Profile (Explainable AI) --- */
+        .explainability-item { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+        .explainability-bar-container { flex-grow: 1; height: 8px; border-radius: 4px; background: var(--surface); overflow: hidden; }
+        .explainability-bar {
+            height: 100%; border-radius: 4px;
+            background: linear-gradient(90deg, var(--primary), var(--accent-1));
+            width: var(--factor-width, 50%); transition: width 0.5s ease;
+        }
+        .chart-container { height: 250px; background-color: var(--surface); border-radius: var(--radius-lg); position: relative; overflow: hidden; }
+        .shimmer {
+            animation: shimmer 1.5s infinite linear;
+            background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.05) 50%, rgba(255,255,255,0) 100%);
+            position: absolute; inset: 0;
+        }
+        @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+        /* --- Modals --- */
+        .modal-overlay {
+            position: fixed; inset: 0; background-color: rgba(0, 0, 0, 0.7); display: flex; align-items: center; justify-content: center;
+            z-index: 1000; opacity: 0; visibility: hidden; transition: opacity 0.3s;
+        }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content {
+            background: var(--card); border-radius: var(--radius-lg); padding: 2rem; box-shadow: var(--shadow-soft);
+            max-width: 500px; width: 100%; transform: scale(0.95); transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .form-input {
+            width: 100%; background: var(--surface); border: 1px solid var(--glass); padding: 0.6rem 1rem; border-radius: 8px;
+            color: var(--text); margin-top: 0.5rem;
+        }
+        
+        /* --- Buttons & Toasts --- */
+        .btn { padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+        .btn-primary { background-color: var(--primary); color: var(--text-on-dark); border: none; }
+        .btn-primary:hover { background-color: var(--primary-600); }
+        .btn-secondary { background: transparent; border: 1px solid var(--muted); color: var(--text); }
+        .btn-secondary:hover { background-color: var(--glass); }
+
+        .toasts-container {
+            position: fixed; top: 1rem; right: 1rem; z-index: 1001; display: flex; flex-direction: column; gap: 1rem;
+        }
+        .toast {
+            background: var(--card); padding: 1rem; border-left: 5px solid var(--primary); border-radius: 8px;
+            box-shadow: var(--shadow-soft); max-width: 300px; opacity: 0; animation: fadeIn 0.3s forwards;
+        }
+        .toast.success { border-left-color: var(--success); }
+        .toast.error { border-left-color: var(--danger); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+
+        /* --- Media Queries (Mobile First) --- */
+        @media (min-width: 768px) {
+            .grid-cols-md-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (min-width: 1024px) {
+            .grid-cols-lg-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .grid-cols-lg-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            .lg\:flex { display: flex; }
+        }
+        @media (max-width: 768px) {
+            #app-layout { grid-template-columns: 1fr; }
+            #sidebar { 
+                position: fixed; left: -250px; top: 0; width: 250px; z-index: 99;
+                box-shadow: var(--shadow-soft); height: 100%;
+                transition: left 0.3s ease;
+            }
+            #sidebar.mobile-open { left: 0; }
+            header .header-center, header .header-right { display: none; }
+            .metric-card-number { font-size: 2rem; }
+            .grid-cols-4 { grid-template-columns: repeat(2, 1fr); }
+        }
+    </style>
+</head>
+<body data-loading="true">
+    <div class="loader" id="pageLoader">
+        <div class="flex items-center">
+            <div class="loader-dot"></div>
+            <div class="loader-dot"></div>
+            <div class="loader-dot"></div>
+        </div>
+    </div>
+
+    <div id="app-layout">
+        <header>
+            <div class="flex items-center gap-4">
+                <button class="icon-btn lg:hidden" id="mobile-menu-toggle" aria-label="Toggle navigation menu">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+                </button>
+                <div class="logo font-semibold text-lg">Acme.edu</div>
+            </div>
+            
+            <div class="header-center flex-grow max-w-sm mx-auto hidden lg:block">
+                <input type="text" placeholder="Search students, classes, or alerts..." class="search-input" aria-label="Global search">
+            </div>
+            
+            <div class="header-right flex items-center gap-4 lg:flex">
+                <button class="icon-btn" id="themeToggle" aria-pressed="false" aria-label="Toggle theme">
+                    <svg class="icon-sun" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8zM12 4a8 8 0 000 16v-8h-8a8 8 0 008-8z"/>
+                    </svg>
+                    <svg class="icon-moon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm0 18a8 8 0 118-8 8 8 0 01-8 8z"/>
+                    </svg>
+                </button>
+                <button class="icon-btn" aria-label="Notifications">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M22 19h-2v-6a8 8 0 00-16 0v6H2v2h20v-2zM12 2a6 6 0 016 6v5H6V8a6 6 0 016-6z"/></svg>
+                </button>
+                <img src="https://i.pravatar.cc/150?u=a" alt="User profile avatar" class="avatar">
+            </div>
+        </header>
+
+        <aside id="sidebar" class="hidden lg:flex">
+            <nav class="flex flex-col gap-2 flex-grow">
+                <a href="#" class="nav-item active">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L3 7v10l9 5 9-5V7l-9-5zm0 15.82l-6-3.32V9.82l6 3.32v4.68zm0-10.64L6 6.5l6-3.36 6 3.36-6 3.32z"/></svg>
+                    <span class="nav-label">Dashboard</span>
+                </a>
+                <a href="#heatmap-section" class="nav-item">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M13 18h-2V6h2v12zm6-4h-2V6h2v8zM5 14h2V6H5v8z"/></svg>
+                    <span class="nav-label">Heatmap</span>
+                </a>
+                <a href="#student-profile" class="nav-item">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zm5 9v-2.5a.5.5 0 00-1 0V14h-1.5a.5.5 0 000 1h1.5v2.5a.5.5 0 001 0V15h1.5a.5.5 0 000-1H17zM17 12a5 5 0 00-5-5 5 5 0 00-5 5v2a3 3 0 00-3 3h16a3 3 0 00-3-3v-2z"/></svg>
+                    <span class="nav-label">Students</span>
+                </a>
+                <a href="#guardian-card" class="nav-item">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-1-12.5v1.5H9v2h2v1.5h2v-1.5h2v-2h-2v-1.5h-2z"/></svg>
+                    <span class="nav-label">Guardian Portal</span>
+                </a>
+                <a href="#admin-table" class="nav-item">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M20 6h-4V4c0-1.1-.9-2-2-2h-4c-1.1 0-2 .9-2 2v2H4c-1.1 0-2 .9-2 2v11c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zM10 4h4v2h-4V4zm10 15H4V8h16v11z"/></svg>
+                    <span class="nav-label">Admin</span>
+                </a>
+                <a href="#" class="nav-item">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 8c2.21 0 4 1.79 4 4s-1.79 4-4 4-4-1.79-4-4 1.79-4 4-4zm-4.47 7.7a.999.999 0 011.41-1.41L12 15.58l3.06-3.07a.999.999 0 111.41 1.41L13.41 17l3.06 3.06a.999.999 0 11-1.41 1.41L12 18.41l-3.06 3.06a.999.999 0 11-1.41-1.41L10.58 17l-3.07-3.06a.999.999 0 010-1.41z"/></svg>
+                    <span class="nav-label">Settings</span>
+                </a>
+            </nav>
+            <button class="btn btn-primary nav-item mt-auto" onclick="openModal('counseling')">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15v-4H7v-2h4V7h2v4h4v2h-4v4h-2z"/></svg>
+                <span class="nav-label">Quick Session</span>
+            </button>
+        </aside>
+
+        <main>
+            <h1 class="text-3xl font-semibold mb-6">Dashboard Overview</h1>
+
+            <section class="grid grid-cols-1 gap-6 mb-12 grid-cols-md-2 grid-cols-lg-4">
+                <div class="glass-card">
+                    <div class="metric-card-title">Total Students</div>
+                    <div class="metric-card-number text-primary">1,245</div>
+                    <p class="text-sm text-muted mt-2">Up 5% from last month</p>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-card-title">Active Risk</div>
+                    <div class="metric-card-number" style="color:var(--danger)">53</div>
+                    <p class="text-sm text-muted mt-2">12 new alerts today</p>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-card-title">Avg. Attendance</div>
+                    <div class="metric-card-number" style="color:var(--success)">88<span class="text-lg text-muted">%</span></div>
+                    <p class="text-sm text-muted mt-2">Target maintained</p>
+                </div>
+                <div class="glass-card">
+                    <div class="metric-card-title">Alerts Today</div>
+                    <div class="metric-card-number" style="color:var(--warning)">12</div>
+                    <p class="text-sm text-muted mt-2">2x higher than avg.</p>
+                </div>
+            </section>
+
+            <section id="heatmap-section" class="mb-12">
+                <h2 class="text-2xl font-semibold mb-4">At-Risk Heatmap</h2>
+                <div class="filter-bar flex gap-4 bg-card p-4 rounded-2xl mb-6 flex-wrap">
+                    <input type="text" id="heatmap-search" class="form-input flex-grow" placeholder="Search by name or ID..." aria-label="Search students">
+                    <select class="form-input flex-grow" id="filter-class">
+                        <option value="">All Classes</option>
+                        <option value="10-A">10-A</option>
+                        <option value="10-B">10-B</option>
+                    </select>
+                </div>
+                <div class="grid grid-cols-1 gap-4 grid-cols-md-2 grid-cols-lg-3" id="heatmap-grid">
+                    </div>
+            </section>
+
+            <section id="student-profile" class="mb-12">
+                <h2 class="text-2xl font-semibold mb-4">Student Profile Example (Aisha Kumar)</h2>
+                <div class="glass-card p-6">
+                    <div class="lg:flex gap-8">
+                        <div class="lg:w-1/3 flex-shrink-0">
+                            <div class="flex items-center gap-4 mb-4">
+                                <img src="https://i.pravatar.cc/150?u=s001" alt="Student photo of Aisha Kumar" class="avatar" style="width: 80px; height: 80px; border-radius: var(--radius-lg);">
+                                <div>
+                                    <h3 class="text-xl font-semibold">Aisha Kumar</h3>
+                                    <span class="text-muted text-sm">S001 · Class 10-A</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2 mb-6 p-2 rounded-lg" style="background-color: var(--danger); color: var(--text-on-dark);">
+                                <span class="font-semibold">High Risk</span>
+                            </div>
+                            
+                            <h4 class="font-semibold text-lg mb-2">Top 3 Risk Factors</h4>
+                            <div class="explainability-item">
+                                <span class="text-sm flex-grow">Low Attendance</span>
+                                <div class="explainability-bar-container"><div class="explainability-bar" style="--factor-width: 85%;"></div></div>
+                                <span class="text-sm text-muted">85%</span>
+                            </div>
+                            <div class="explainability-item">
+                                <span class="text-sm flex-grow">Missed Homework</span>
+                                <div class="explainability-bar-container"><div class="explainability-bar" style="--factor-width: 65%;"></div></div>
+                                <span class="text-sm text-muted">65%</span>
+                            </div>
+                            <div class="explainability-item">
+                                <span class="text-sm flex-grow">Recent Score Drop</span>
+                                <div class="explainability-bar-container"><div class="explainability-bar" style="--factor-width: 50%;"></div></div>
+                                <span class="text-sm text-muted">50%</span>
+                            </div>
+
+                            <div class="flex flex-col gap-3 mt-6">
+                                <button class="btn btn-primary" onclick="openModal('counseling')">Schedule Session</button>
+                                <button class="btn btn-secondary" onclick="showToast({message: 'Guardian notified of risk.', type: 'warning'})">Notify Guardian</button>
+                            </div>
+                        </div>
+
+                        <div class="lg:w-2/3 flex-grow mt-8 lg:mt-0 space-y-6">
+                            <div class="grid grid-cols-1 grid-cols-md-2 gap-6">
+                                <div class="chart-container">
+                                    <div class="shimmer"></div>
+                                    <span class="text-muted p-4 block">Attendance Timeline</span>
+                                </div>
+                                <div class="chart-container">
+                                    <div class="shimmer"></div>
+                                    <span class="text-muted p-4 block">Scores Trend</span>
+                                </div>
+                            </div>
+                            
+                            <h4 class="font-semibold text-lg mb-2 pt-4">Intervention History</h4>
+                            <ul class="space-y-2">
+                                <li class="p-3 rounded-lg bg-surface flex items-center gap-4">
+                                    <span class="text-primary font-semibold">Aug 15</span>
+                                    <span class="text-sm">Notified Guardian of Low Attendance.</span>
+                                </li>
+                                <li class="p-3 rounded-lg bg-surface flex items-center gap-4">
+                                    <span class="text-accent-1 font-semibold">Aug 10</span>
+                                    <span class="text-sm">Assigned Peer Mentor for Math.</span>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section id="guardian-card" class="mb-12">
+                <h2 class="text-2xl font-semibold mb-4">Guardian Portal Summary</h2>
+                <div class="glass-card p-6" style="border: 2px solid var(--accent-2);">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <p class="text-lg font-semibold" style="color: var(--accent-2);">You have a follow-up action required.</p>
+                            <h3 class="text-xl font-bold mt-1">Upcoming Counseling Session</h3>
+                            <p class="text-muted mt-2">Confirm session with Counselor R. Singh on **Sept 30, 2:00 PM**.</p>
+                        </div>
+                        <button class="btn btn-primary" onclick="showToast({message: 'Session acknowledged.', type: 'success'})">Acknowledge</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="admin-table" class="mb-12">
+                <h2 class="text-2xl font-semibold mb-4">Admin Data Table (Mock Data)</h2>
+                <div class="glass-card overflow-x-auto p-0">
+                    <table class="w-full text-left" aria-label="Administrative Student Data">
+                        <thead class="bg-surface border-b border-glass">
+                            <tr>
+                                <th class="p-4 text-sm font-semibold text-muted">Student ID</th>
+                                <th class="p-4 text-sm font-semibold text-muted">Name</th>
+                                <th class="p-4 text-sm font-semibold text-muted">Class</th>
+                                <th class="p-4 text-sm font-semibold text-muted">Status</th>
+                                <th class="p-4 text-sm font-semibold text-muted">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="hover:bg-glass transition-colors" tabindex="0">
+                                <td class="p-4">S001</td>
+                                <td class="p-4">Aisha Kumar</td>
+                                <td class="p-4">10-A</td>
+                                <td class="p-4"><span style="background-color: var(--danger); color: var(--text-on-dark); padding: 4px 8px; border-radius: 999px; font-size: 0.75rem;">High Risk</span></td>
+                                <td class="p-4"><button class="text-primary hover:underline">Edit / Delete</button></td>
+                            </tr>
+                             <tr class="hover:bg-glass transition-colors" tabindex="0">
+                                <td class="p-4">S002</td>
+                                <td class="p-4">Rohit Singh</td>
+                                <td class="p-4">10-B</td>
+                                <td class="p-4"><span style="background-color: var(--warning); color: var(--text-on-dark); padding: 4px 8px; border-radius: 999px; font-size: 0.75rem;">Warning</span></td>
+                                <td class="p-4"><button class="text-primary hover:underline">Edit / Delete</button></td>
+                            </tr>
+                             <tr class="hover:bg-glass transition-colors" tabindex="0">
+                                <td class="p-4">S003</td>
+                                <td class="p-4">Priya Sharma</td>
+                                <td class="p-4">10-A</td>
+                                <td class="p-4"><span style="background-color: var(--success); color: var(--text-on-dark); padding: 4px 8px; border-radius: 999px; font-size: 0.75rem;">Low Risk</span></td>
+                                <td class="p-4"><button class="text-primary hover:underline">Edit / Delete</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <div id="modal-container">
+        <div class="modal-overlay" id="counseling-modal" role="dialog" aria-labelledby="counseling-title" aria-modal="true" tabindex="-1">
+            <div class="modal-content" role="document">
+                <h3 id="counseling-title" class="text-2xl font-semibold mb-4">Schedule Counseling Session</h3>
+                <form onsubmit="event.preventDefault(); showToast({message: 'Session scheduled successfully!', type: 'success'}); closeModal('counseling');">
+                    <div class="flex flex-col gap-4">
+                        <label class="block">Student: <input type="text" class="form-input" value="Aisha Kumar (S001)" disabled aria-disabled="true"></label>
+                        <label class="block">Date & Time: <input type="datetime-local" class="form-input" required></label>
+                        <label class="block">Message: <textarea class="form-input" rows="4" placeholder="Briefly describe the purpose of the session." required></textarea></label>
+                    </div>
+                    <div class="flex justify-end gap-4 mt-6">
+                        <button type="button" class="btn btn-secondary" onclick="closeModal('counseling')">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Schedule</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div id="toast-container" class="toasts-container" aria-live="polite" aria-atomic="true"></div>
+
+    <script>
+        // Mock data for the heatmap
+        const students = [
+            { id: 'S001', name: 'Aisha Kumar', class: '10-A', risk: 'red', attendance: 62, lastTrend: 'down' },
+            { id: 'S002', name: 'Rohit Singh', class: '10-B', risk: 'yellow', attendance: 74, lastTrend: 'steady' },
+            { id: 'S003', name: 'Priya Sharma', class: '10-A', risk: 'green', attendance: 95, lastTrend: 'up' },
+            { id: 'S004', name: 'Arjun Desai', class: '10-A', risk: 'red', attendance: 58, lastTrend: 'down' },
+            { id: 'S005', name: 'Meera Iyer', class: '10-B', risk: 'green', attendance: 88, lastTrend: 'up' },
+            { id: 'S006', name: 'Karan Patel', class: '10-B', risk: 'yellow', attendance: 70, lastTrend: 'down' }
+        ];
+
+        // --- Core Theme & UI Functions ---
+
+        /** Global loader toggle function. */
+        window.themeShowLoader = function(show = true) {
+            // Apply data-loading attribute to the body to trigger the CSS visibility logic
+            document.body.setAttribute('data-loading', show);
+        };
+
+        /** Theme toggle function: Switches between dark/light mode and persists choice. */
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isLight = html.classList.toggle('theme-light');
+            const newTheme = isLight ? 'light' : 'dark';
+            localStorage.setItem('theme', newTheme);
+            document.getElementById('themeToggle').setAttribute('aria-pressed', isLight);
+        }
+
+        /** Opens a modal by ID. */
+        function openModal(id) {
+            const modal = document.getElementById(`${id}-modal`);
+            if (modal) {
+                modal.classList.add('active');
+                // Optional: Implement focus trap here
+            }
+        }
+
+        /** Closes a modal by ID. */
+        function closeModal(id) {
+            const modal = document.getElementById(`${id}-modal`);
+            if (modal) {
+                modal.classList.remove('active');
+            }
+        }
+        
+        /** Shows a temporary toast notification. */
+        function showToast({ message, type = 'info' }) {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type} text-sm`;
+            toast.setAttribute('role', 'alert');
+            toast.innerHTML = `<p class="font-semibold">${message}</p>`;
+            container.prepend(toast);
+            
+            // Auto-dismiss after 4 seconds
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                setTimeout(() => toast.remove(), 300);
+            }, 4000);
+        }
+
+        // --- Data & Rendering Functions ---
+
+        /** Renders heatmap tiles based on the current filter criteria. */
+        function renderHeatmapTiles(studentList) {
+            const grid = document.getElementById('heatmap-grid');
+            if (!grid) return;
+
+            // Simple function to create a placeholder SVG based on trend
+            const getTrendColor = (trend) => {
+                if (trend === 'up') return 'var(--success)';
+                if (trend === 'down') return 'var(--danger)';
+                return 'var(--muted)';
+            };
+
+            grid.innerHTML = studentList.map(student => `
+                <article class="student-tile glass-card" data-risk="${student.risk}" tabindex="0" role="button" aria-label="Open profile for ${student.name}">
+                    <div class="risk-indicator"></div>
+                    <img src="https://i.pravatar.cc/150?u=${student.id}" alt="Student photo" class="tile-avatar" />
+                    <div class="meta flex-grow">
+                        <h3 class="text-lg font-semibold">${student.name}</h3>
+                        <p class="text-muted text-sm">${student.id} · ${student.class}</p>
+                    </div>
+                    <div class="mini-trend" style="display:flex;">
+                         <svg width="60" height="20" viewBox="0 0 60 20">
+                            <line x1="0" y1="10" x2="60" y2="10" stroke="${getTrendColor(student.lastTrend)}" stroke-width="2" stroke-dasharray="2,2"/>
+                         </svg>
+                    </div>
+                </article>
+            `).join('');
+        }
+        
+        /** Client-side filtering logic for the heatmap. */
+        function filterHeatmap() {
+            const searchInput = document.getElementById('heatmap-search');
+            const classFilter = document.getElementById('filter-class');
+            if (!searchInput || !classFilter) return;
+
+            const searchText = searchInput.value.toLowerCase();
+            const classVal = classFilter.value;
+            
+            const filteredStudents = students.filter(student => {
+                const matchesSearch = student.name.toLowerCase().includes(searchText) || student.id.toLowerCase().includes(searchText);
+                const matchesClass = !classVal || student.class === classVal;
+                return matchesSearch && matchesClass;
+            });
+            
+            renderHeatmapTiles(filteredStudents);
+        }
+
+        // --- Initialization and Event Bindings ---
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Initial Theme Setup
+            const savedTheme = localStorage.getItem('theme');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (savedTheme === 'light' || (!savedTheme && !prefersDark)) {
+                document.documentElement.classList.add('theme-light');
+            }
+            if (document.documentElement.classList.contains('theme-light')) {
+                document.getElementById('themeToggle').setAttribute('aria-pressed', 'true');
+            }
+
+            // 2. Bind Events
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            document.getElementById('heatmap-search')?.addEventListener('input', filterHeatmap);
+            document.getElementById('filter-class')?.addEventListener('change', filterHeatmap);
+            
+            // Mobile menu toggle
+            document.getElementById('mobile-menu-toggle').addEventListener('click', () => {
+                document.getElementById('sidebar').classList.toggle('mobile-open');
+            });
+            
+            // 3. Initial Renders
+            renderHeatmapTiles(students);
+
+            // 4. Hide Loader after short delay
+            // FIX: Ensure the body is set to data-loading=false after timeout
+            setTimeout(() => {
+                window.themeShowLoader(false);
+            }, 800);
+        });
+    </script>
+</body>
+</html>
